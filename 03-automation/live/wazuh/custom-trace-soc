@@ -1,0 +1,96 @@
+#!/usr/bin/python3
+"""Pass one matching Wazuh alert to the paired TRACE-SOC HTTPS receiver."""
+
+import http.client
+import json
+import socket
+import ssl
+import sys
+from pathlib import Path
+from time import sleep
+from urllib.parse import urlsplit
+
+INSTALLED = Path("/var/ossec/etc/trace-soc-receiver")
+LIMIT = 128 * 1024
+
+class AsusTunnelConnection(http.client.HTTPSConnection):
+    def __init__(self, host, port, context):
+        super().__init__(host, port, timeout=7, context=context)
+        self.receiver_context = context
+
+    def connect(self):
+        stream = socket.create_connection(("127.0.0.1", self.port), self.timeout)
+        try:
+            self.sock = self.receiver_context.wrap_socket(stream, server_hostname=self.host)
+        except (OSError, ValueError):
+            stream.close()
+            raise
+
+def request(folder, method, payload=None, via_asus=False):
+    config = json.loads((folder / "receiver.json").read_text())
+    url = urlsplit(config["url"])
+    if url.scheme != "https" or url.path != "/trace-alert" or not url.hostname:
+        raise ValueError("Use the paired HTTPS receiver.")
+    context = ssl.create_default_context(cafile=str(folder / "receiver.pem"))
+    if via_asus or config.get("via_asus") is True:
+        connection = AsusTunnelConnection(url.hostname, url.port, context)
+    else:
+        connection = http.client.HTTPSConnection(url.hostname, url.port, timeout=7, context=context)
+    headers = {"Authorization": "Bearer " + config["token"]}
+    if payload is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        path = url.path if method == "POST" else "/ready"
+        connection.request(method, path, body=payload, headers=headers)
+        response = connection.getresponse()
+        response.read(4096)
+        return response.status
+    finally:
+        connection.close()
+
+def check(folder, via_asus=False):
+    status = request(folder, "GET", via_asus=via_asus)
+    if status == 403:
+        raise RuntimeError("Receiver refused the pairing. Check the ASUS Wi-Fi IPv4 used in the Lenovo pairing.")
+    if status == 503:
+        raise RuntimeError("Receiver reachable. Start n8n on the Lenovo.")
+    if status != 200:
+        raise RuntimeError(f"Receiver returned HTTP {status}.")
+    print("Ready. soc01 can reach the paired Lenovo receiver and n8n.")
+
+def forward(folder, alert):
+    with alert.open("rb") as stream:
+        payload = stream.read(LIMIT + 1)
+    if len(payload) > LIMIT:
+        raise ValueError("Wazuh alert exceeded the receiver's JSON limit.")
+    event = json.loads(payload)
+    if str(event.get("rule", {}).get("id")) != "100110":
+        return
+    for attempt in range(2):
+        try:
+            status = request(folder, "POST", payload)
+        except OSError:
+            if attempt == 1:
+                raise
+        else:
+            if status == 202:
+                print(f"Accepted by Lenovo receiver: {event.get('id', '')}")
+                return
+            if status < 500 or attempt == 1:
+                raise RuntimeError(f"Receiver returned HTTP {status}.")
+        sleep(1)
+
+def main(args):
+    if args[0] == "--check":
+        check(Path(args[1]), via_asus=args[2:] == ["--via-asus"])
+    elif args[0] == "--test-file":
+        forward(Path(args[1]), Path(args[2]))
+    else:
+        forward(INSTALLED, Path(args[0]))
+
+if __name__ == "__main__":
+    try:
+        main(sys.argv[1:])
+    except (IndexError, ValueError, OSError, http.client.HTTPException, RuntimeError) as error:
+        print(f"TRACE-SOC delivery: {error}", file=sys.stderr)
+        sys.exit(1)

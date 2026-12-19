@@ -1,0 +1,224 @@
+{
+  "id": "TraceSocSample01",
+  "name": "TRACE-SOC | Local alert review (example)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "40a746fa-4cc3-4930-846a-000000000001",
+      "name": "Replay sample alert",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const record = {\n  \"sample\": true,\n  \"id\": \"example-100110-001\",\n  \"timestamp\": \"2026-01-15T12:00:00.000Z\",\n  \"rule\": {\n    \"id\": \"100110\",\n    \"level\": 7,\n    \"description\": \"TRACE: pfSense blocked dmz01 from reaching the firewall on HTTPS.\"\n  },\n  \"agent\": {\n    \"name\": \"admin01\",\n    \"ip\": \"10.10.10.10\"\n  },\n  \"manager\": {\n    \"name\": \"soc01\"\n  },\n  \"decoder\": {\n    \"name\": \"pf\"\n  },\n  \"location\": \"/var/log/trace-pfsense.log\",\n  \"data\": {\n    \"action\": \"block\",\n    \"srcip\": \"10.10.30.10\",\n    \"dstip\": \"10.10.10.1\",\n    \"protocol\": \"tcp\",\n    \"srcport\": \"50123\",\n    \"dstport\": \"443\"\n  },\n  \"full_log\": \"SYNTHETIC EXAMPLE | block TCP 10.10.30.10:50123 -> 10.10.10.1:443\"\n};\nreturn [{json: {record}}];"
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000002",
+      "name": "Synthetic firewall record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        230,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "trace-soc-review",
+        "responseMode": "lastNode",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000003",
+      "name": "Receive Wazuh JSON",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        230,
+        200
+      ],
+      "webhookId": "40a746fa-4cc3-4930-846a-000000000030"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first().json;\nconst viaWebhook = Object.prototype.hasOwnProperty.call(input, 'body');\nconst wrapper = viaWebhook ? input.body : input.record;\nconst event = wrapper?._source ?? wrapper;\nconst origin = event?.sample === true ? 'Synthetic lab alert (replay)' : 'Submitted Wazuh record';\nconst str = value => (typeof value === 'string' || typeof value === 'number') ? String(value).trim() : '';\nif (!event || !str(event.rule?.id)) {\n  return [{json: {status: 'manual_review', origin, reason: 'The input needs a Wazuh record with rule.id.'}}];\n}\nif (str(event.rule.id) !== '100110') {\n  return [{json: {status: 'outside_scope', origin, rule_id: str(event.rule.id), reason: 'This workflow handles the TRACE firewall rule 100110.'}}];\n}\nconst data = event.data ?? {};\nconst evidence = {\n  alert_id: str(event.id) || str(wrapper?._id),\n  timestamp: str(event.timestamp),\n  rule_id: str(event.rule.id),\n  rule_level: str(event.rule.level),\n  reporting_agent: str(event.agent?.name),\n  manager: str(event.manager?.name),\n  action: str(data.action).toLowerCase(),\n  protocol: str(data.protocol).toLowerCase(),\n  source_ip: str(data.srcip),\n  destination_ip: str(data.dstip),\n  destination_port: str(data.dstport)\n};\nconst missing = Object.keys(evidence).filter(k => !evidence[k]);\nconst ipv4 = v => /^\\d{1,3}(\\.\\d{1,3}){3}$/.test(v) && v.split('.').every(n => Number(n) <= 255);\nconst validHost = v => /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(v);\nconst bounded = Object.values(evidence).every(v => v.length <= 128 && !/[\\u0000-\\u001f]/.test(v));\nif (missing.length || !bounded || !ipv4(evidence.source_ip) || !ipv4(evidence.destination_ip) ||\n    !validHost(evidence.reporting_agent) || !validHost(evidence.manager) || evidence.action !== 'block' ||\n    !Number.isFinite(Date.parse(evidence.timestamp)) || evidence.protocol !== 'tcp' || evidence.destination_port !== '443' ||\n    evidence.source_ip !== '10.10.30.10' || evidence.destination_ip !== '10.10.10.1' ||\n    !/^\\d+$/.test(evidence.rule_level) || Number(evidence.rule_level) > 16) {\n  return [{json: {status: 'manual_review', origin, evidence,\n    reason: missing.length ? 'Missing evidence: ' + missing.join(', ') : 'Decoded fields do not fit the documented rule 100110.'}}];\n}\nconst alertTime = Date.parse(evidence.timestamp);\nconst windowMinutes = 5;\nconst hunt = {\n  query: 'rule.id:\"100110\" AND data.srcip:\"' + evidence.source_ip + '\" AND data.dstip:\"' +\n    evidence.destination_ip + '\" AND data.dstport:\"' + evidence.destination_port + '\"',\n  start_utc: new Date(alertTime - windowMinutes * 60000).toISOString(),\n  end_utc: new Date(alertTime + windowMinutes * 60000).toISOString(),\n};\nconst trace = {\n  index_document_id: str(wrapper?._id) || null,\n  log_file: str(event.location) || null,\n  decoder: str(event.decoder?.name) || null,\n  firewall_timestamp: str(event.predecoder?.timestamp) || null,\n  original_record: str(event.full_log) || null\n};\nconst schema = {\n  type: 'object',\n  properties: {\n    observation: {type:'string'},\n    unknown: {type:'string'},\n    next_check: {type:'string'}\n  },\n  required: ['observation','unknown','next_check'],\n  additionalProperties: false\n};\nconst request = {\n  model: 'qwen3:4b', stream: false, think: false, format: schema, keep_alive: '15m',\n  options: {temperature: 0, seed: 7, num_ctx: 2048, num_predict: 240},\n  system: 'You assist a human SOC analyst. Analyze a single recorded pfSense decision. Write three short sentences, one per JSON field. In observation state the action, the source IP, destination IP and port. In unknown say what a single log cannot establish about intent. For next_check suggest a read-only comparison for the same source and destination around the alert timestamp. Refer to the time of the recorded alert, never to the current time or recent minutes. A reporting_agent forwards the event; source_ip identifies the connection origin. Do not infer an attack, compromise, number of attempts, alert delivery time or business impact. Use only the supplied facts. Output JSON matching the schema.',\n  prompt: JSON.stringify({evidence, schema})\n};\nreturn [{json: {status: 'ready', origin, evidence, trace, hunt, request}}];"
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000004",
+      "name": "Read alert evidence",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        470,
+        75
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "40a746fa-4cc3-4930-846a-000000000051",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000005",
+      "name": "Ready for AI?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        690,
+        75
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:11434/api/generate",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json.request }}",
+        "options": {
+          "timeout": 480000
+        }
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000006",
+      "name": "Draft with local Qwen",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        930,
+        -10
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $('Read alert evidence').first().json;\nconst response = $input.first().json;\nconst base = {origin: input.origin, evidence: input.evidence, trace: input.trace, related_event_search:input.hunt};\nfunction review(reason) {\n  return [{json: {...base, status:'manual_review', reason}}];\n}\nif (response.error || response.done !== true || response.done_reason === 'length' ||\n    response.model !== input.request.model || typeof response.response !== 'string') {\n  return review('Model unavailable or response incomplete. Review the recorded evidence.');\n}\nlet draft;\ntry { draft = JSON.parse(response.response); }\ncatch { return review('The model returned unreadable JSON. Review the recorded evidence.'); }\nconst fields = ['observation', 'unknown', 'next_check'];\nif (!draft || fields.some(k => typeof draft[k] !== 'string' || !draft[k].trim() || draft[k].length > 650)) {\n  return review('The model omitted a required analyst field.');\n}\nconst combined = fields.map(k => draft[k]).join(' ');\nconst mentioned = combined.match(/\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b/g) ?? [];\nconst ips = [input.evidence.source_ip, input.evidence.destination_ip];\nif (mentioned.some(ip => !ips.includes(ip)) || ips.some(ip => !draft.observation.includes(ip)) ||\n    !/\\b443\\b/.test(draft.observation) || !/\\b(block(?:ed|ing)?|den(?:y|ied)|drop(?:ped)?)\\b/i.test(draft.observation)) {\n  return review('The draft did not preserve the blocked flow. Compare the source fields.');\n}\nif (/\\b(?:last|past|next|recent|previous)\\s+(?:\\d+\\s*)?(?:seconds?|minutes?|hours?|days?|weeks?)\\b|\\btoday\\b|\\byesterday\\b/i.test(draft.next_check)) {\n  return review('The draft uses a relative time range. Use the absolute window calculated from the alert.');\n}\nreturn [{json: {...base, status:'awaiting_analyst_review', model:response.model,\n  draft:{observation:draft.observation, unknown:draft.unknown, next_check:draft.next_check}}}];"
+      },
+      "id": "40a746fa-4cc3-4930-846a-000000000007",
+      "name": "Check analyst note",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        -10
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "40a746fa-4cc3-4930-846a-000000000008",
+      "name": "Return intake result",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        930,
+        175
+      ]
+    }
+  ],
+  "connections": {
+    "Replay sample alert": {
+      "main": [
+        [
+          {
+            "node": "Synthetic firewall record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Synthetic firewall record": {
+      "main": [
+        [
+          {
+            "node": "Read alert evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Receive Wazuh JSON": {
+      "main": [
+        [
+          {
+            "node": "Read alert evidence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read alert evidence": {
+      "main": [
+        [
+          {
+            "node": "Ready for AI?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Draft with local Qwen": {
+      "main": [
+        [
+          {
+            "node": "Check analyst note",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready for AI?": {
+      "main": [
+        [
+          {
+            "node": "Draft with local Qwen",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return intake result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "versionId": "b2aa4823-98b8-4a53-9fe9-16833909e883",
+  "pinData": {},
+  "tags": []
+}

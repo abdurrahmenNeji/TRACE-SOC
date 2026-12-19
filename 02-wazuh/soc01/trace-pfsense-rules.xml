@@ -1,0 +1,10 @@
+<group name="trace_lab,pfsense,">
+  <rule id="100110" level="7">
+    <if_sid>87701</if_sid>
+    <srcip>10.10.30.10</srcip>
+    <dstip>10.10.10.1</dstip>
+    <protocol type="pcre2">^tcp$</protocol>
+    <dstport type="pcre2">^443$</dstport>
+    <description>TRACE: pfSense blocked dmz01 from reaching the firewall on HTTPS.</description>
+  </rule>
+</group>

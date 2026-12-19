@@ -1,0 +1,30 @@
+{
+  "sample": true,
+  "id": "example-100110-001",
+  "timestamp": "2026-01-15T12:00:00.000Z",
+  "rule": {
+    "id": "100110",
+    "level": 7,
+    "description": "TRACE: pfSense blocked dmz01 from reaching the firewall on HTTPS."
+  },
+  "agent": {
+    "name": "admin01",
+    "ip": "10.10.10.10"
+  },
+  "manager": {
+    "name": "soc01"
+  },
+  "decoder": {
+    "name": "pf"
+  },
+  "location": "/var/log/trace-pfsense.log",
+  "data": {
+    "action": "block",
+    "srcip": "10.10.30.10",
+    "dstip": "10.10.10.1",
+    "protocol": "tcp",
+    "srcport": "50123",
+    "dstport": "443"
+  },
+  "full_log": "SYNTHETIC EXAMPLE | block TCP 10.10.30.10:50123 -> 10.10.10.1:443"
+}
