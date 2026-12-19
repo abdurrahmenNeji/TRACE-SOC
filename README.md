@@ -1,5 +1,7 @@
 # TRACE-SOC
 
+<img width="4320" height="7680" alt="TRACE_SOC_Full_Map" src="https://github.com/user-attachments/assets/fceb843b-1854-4272-98d6-d785bc1f1db3" />
+
 A two-computer Security Operations Center lab for Advanced Network Security.
 
 **What happens when a web server in the DMZ tries to reach the firewall’s management page?** In this lab, pfSense blocks the connection. Wazuh detects that specific policy violation. A local n8n workflow uses Qwen to draft an analyst note and keeps the original evidence available for a human decision.
