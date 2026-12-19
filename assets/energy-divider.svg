@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="24" viewBox="0 0 1200 24" role="img" aria-label="Hollow Purple energy divider">
+  <defs>
+    <linearGradient id="base" x1="0" x2="1">
+      <stop offset="0" stop-color="#3b1d6a" stop-opacity="0"/>
+      <stop offset=".2" stop-color="#3b1d6a"/>
+      <stop offset=".8" stop-color="#3b1d6a"/>
+      <stop offset="1" stop-color="#3b1d6a" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pulse" x1="0" x2="1">
+      <stop offset="0" stop-color="#7c3aed" stop-opacity="0"/>
+      <stop offset=".7" stop-color="#a855f7"/>
+      <stop offset=".95" stop-color="#f3e8ff"/>
+      <stop offset="1" stop-color="#f3e8ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="pulse2" x1="0" x2="1">
+      <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset=".9" stop-color="#38bdf8"/>
+      <stop offset="1" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="g" x="-20%" y="-400%" width="140%" height="900%">
+      <feGaussianBlur stdDeviation="2.4" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <rect x="0" y="11.5" width="1200" height="1" fill="url(#base)"/>
+  <g filter="url(#g)">
+    <rect x="-280" y="11" width="280" height="2" rx="1" fill="url(#pulse)">
+      <animateTransform attributeName="transform" type="translate" values="0 0;1480 0" dur="3.8s" repeatCount="indefinite" calcMode="spline" keySplines=".5 0 .5 1"/>
+    </rect>
+    <rect x="-160" y="11.5" width="160" height="1" fill="url(#pulse2)" opacity=".8">
+      <animateTransform attributeName="transform" type="translate" values="0 0;1360 0" dur="3.8s" begin="-1.9s" repeatCount="indefinite" calcMode="spline" keySplines=".5 0 .5 1"/>
+    </rect>
+  </g>
+  <g transform="translate(600 12)">
+    <rect x="-4.5" y="-4.5" width="9" height="9" transform="rotate(45)" fill="#0d0818" stroke="#a855f7" stroke-width="1.2" filter="url(#g)">
+      <animate attributeName="stroke-opacity" values=".5;1;.5" dur="2.4s" repeatCount="indefinite"/>
+    </rect>
+    <circle r="1.6" fill="#f3e8ff"><animate attributeName="opacity" values=".4;1;.4" dur="2.4s" repeatCount="indefinite"/></circle>
+    <rect x="-40" y="-0.5" width="24" height="1" fill="#a855f7" opacity=".7"/>
+    <rect x="16" y="-0.5" width="24" height="1" fill="#a855f7" opacity=".7"/>
+  </g>
+</svg>

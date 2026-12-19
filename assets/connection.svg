@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="250" viewBox="0 0 1200 250" role="img" aria-labelledby="title desc">
+  <title id="title">One connection attempt in the pfSense log and Wazuh</title>
+  <desc id="desc">Three blocked TCP SYN packets, one second apart. Each uses source port 50078 and sequence number 864629646. The Wazuh search moves from 18 to 21 hits for rule 100110.</desc>
+  <defs>
+    <linearGradient id="ink" x1="0" y1="0" x2="0.98" y2="1">
+      <stop stop-color="#1d1037"/><stop offset=".55" stop-color="#0c0818"/><stop offset="1" stop-color="#160b2e"/>
+    </linearGradient>
+    <linearGradient id="edge"><stop stop-color="#7641bc"/><stop offset=".48" stop-color="#b07aff"/><stop offset="1" stop-color="#3975b0"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#854aac" stop-opacity=".3"/><stop offset="1" stop-color="#43147d" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="1" y="1" width="1198" height="248" rx="18" fill="url(#ink)" stroke="url(#edge)" stroke-width="2"/>
+  <path stroke="#54337b" fill="none" d="M2 55.5H1198M842.5 55V249"/>
+  <circle cx="34" cy="29" r="7" fill="#f43f72"/>
+  <circle cx="58" cy="29" r="7" fill="#ad62f7"/>
+  <circle cx="82" cy="29" r="7" fill="#38bdf8"/>
+  <g font-family="Consolas,'Liberation Mono','Courier New',monospace" fill="#ede6ff">
+    <g font-size="19" letter-spacing="1.1">
+      <text x="120" y="36" fill="#dbc1fe">fw01 / pfSense filterlog / selected fields</text>
+      <text x="1162" y="36" text-anchor="end" fill="#c8b4df">10 DEC 2026 // UTC+01</text>
+    </g>
+    <g font-size="18" letter-spacing="1.4" fill="#ba9be3">
+      <text x="44" y="95">TIME</text><text x="213" y="95">SRC PORT</text>
+      <text x="380" y="95">FLAG</text><text x="495" y="95">TCP SEQUENCE</text>
+      <text x="708" y="95">ACTION</text>
+    </g>
+    <g font-size="25" transform="translate(0 132)">
+      <text x="44">19:47:35</text><text x="213" fill="#72d2ff">50078</text>
+      <text x="380">SYN</text><text x="495" fill="#ebd6ff">864629646</text>
+      <text x="708" fill="#ff9bab">block</text>
+    </g>
+    <g font-size="25" transform="translate(0 173)">
+      <text x="44">19:47:36</text><text x="213" fill="#72d2ff">50078</text>
+      <text x="380">SYN</text><text x="495" fill="#ebd6ff">864629646</text>
+      <text x="708" fill="#ff9bab">block</text>
+    </g>
+    <g font-size="25" transform="translate(0 214)">
+      <text x="44">19:47:37</text><text x="213" fill="#72d2ff">50078</text>
+      <text x="380">SYN</text><text x="495" fill="#ebd6ff">864629646</text>
+      <text x="708" fill="#ff9bab">block</text>
+    </g>
+    <ellipse cx="1020" cy="156" rx="170" ry="90" fill="url(#halo)"/>
+    <g text-anchor="middle">
+      <text x="1020" y="103" font-size="19" letter-spacing="2" fill="#cfa9ff">WAZUH HITS</text>
+      <text x="947" y="173" font-size="58" font-weight="bold">18</text>
+      <path d="M995 155h45m-12-12 12 12-12 12" stroke="#ba7fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+      <text x="1090" y="173" font-size="58" font-weight="bold" fill="#83d8ff">21</text>
+      <text x="1020" y="211" font-size="20" fill="#d5b4f7">rule 100110</text>
+    </g>
+  </g>
+</svg>
